@@ -4,7 +4,7 @@ import { model } from "../src/model.js";
 import { tools } from "./tools.js"
 
 const question =
-  process.argv.slice(2).join(" ") || "Read the file /etc/hosts and summarize it";
+  process.argv.slice(2).join(" ") || "Which tools does the repo Q&A agent have, and what does each one do?";
 
 
  

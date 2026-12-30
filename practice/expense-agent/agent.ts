@@ -64,6 +64,7 @@ const history: ModelMessage[] = [];
 
 while (true) {
   const question = (await rl.question("You: ")).trim();
+  if (!question) continue;
   if (question === "exit") break;
 
   history.push({ role: "user", content: question });
