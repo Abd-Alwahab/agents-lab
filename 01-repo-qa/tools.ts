@@ -3,7 +3,8 @@ import { z } from "zod";
 import fs from "node:fs/promises";
 import path from "node:path";
 
-const REPO_ROOT = path.resolve(".");
+const REPO_ROOT = path.resolve(process.env.REPO ?? ".");
+
 const IGNORE = new Set([
   "node_modules",
   ".git",
@@ -16,6 +17,7 @@ const IGNORE = new Set([
 ]);
 const MAX_FILE_CHARS = 20_000; // big files get cut, so they don't flood the model
 const MAX_LIST = 300; // max paths returned by listFiles
+const MAX_MATCHES = 50; // max matches returned by searchCode
 
 function safePath(p: string): string {
   const full = path.resolve(REPO_ROOT, p); // "src/x.ts" or " ./ ./etc/hosts" > a full path
@@ -48,14 +50,14 @@ const readFile = tool({
 });
 
 // Walk a folder and return file paths relative to REPO_ROOT.
-async function walk(dir: string, out: string[] = []): Promise<string[]> {
+async function walk(dir: string, out: string[] = [] , max = MAX_LIST): Promise<string[]> {
   const entries = await fs.readdir(dir, { withFileTypes: true });
   for (const e of entries) {
     if (IGNORE.has(e.name)) continue;
     const full = path.join(dir, e.name);
-    if (e.isDirectory()) await walk(full, out);
+    if (e.isDirectory()) await walk(full, out , max);
     else out.push(path.relative(REPO_ROOT, full));
-    if (out.length >= MAX_LIST) break;
+    if (out.length >= max) break;
   }
   return out;
 }
@@ -70,7 +72,7 @@ const listFiles = tool({
   }),
   execute: async ({ dir }) => {
     const files = await walk(safePath(dir));
-    return { count: files.length, files };
+    return { count: files.length, files, cut: files.length >= MAX_LIST };
   },
 });
 
@@ -84,7 +86,7 @@ export const searchCode = tool({
       .describe("Text to look for, e.g. 'useRouter' or 'export default'"),
   }),
   execute: async ({ query }) => {
-    const files = await walk(REPO_ROOT);
+    const files = await walk(REPO_ROOT, undefined , Infinity );
     const q = query.toLowerCase();
     const matches: { file: string; line: number; text: string }[] = [];
     for (const file of files) {
@@ -96,13 +98,13 @@ export const searchCode = tool({
       }
       const lines = text.split("\n");
       lines.forEach((line, i) => {
-        if (matches.length < 50 && line.toLowerCase().includes(q)) {
+        if (matches.length < MAX_MATCHES && line.toLowerCase().includes(q)) {
           matches.push({ file, line: i + 1, text: line.trim().slice(0, 200) });
         }
       });
-      if (matches.length >= 50) break;
+      if (matches.length >= MAX_MATCHES) break;
     }
-    return { count: matches.length, matches };
+    return { count: matches.length, matches, cut: matches.length >= MAX_MATCHES };
   },
 });
 
