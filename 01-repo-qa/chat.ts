@@ -39,7 +39,16 @@ while (true) {
   for await (const chunk of result.textStream) process.stdout.write(chunk);
   console.log("\n");
 
+  
+  const steps = await result.steps;
+const usage = await result.usage;
+console.log(`\n[${steps.length} steps, ${usage.totalTokens} tokens]`);
+
   history.push(...(await result.response).messages); // 3. add the answer + tool calls + tool results
+  
 }
+
+
+
 
 rl.close();
